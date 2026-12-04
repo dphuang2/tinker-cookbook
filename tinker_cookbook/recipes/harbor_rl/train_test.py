@@ -619,3 +619,46 @@ async def test_relay_session_forwards_prompt_cache_hits_to_cost_estimation() -> 
     assert cost_metrics["tokens/trained"] == 26
     assert cost_metrics["cost/step_usd"] == pytest.approx(expected_usd)
     assert cost_metrics["cost/cumulative_usd"] == pytest.approx(expected_usd)
+
+
+@pytest.mark.asyncio
+async def test_cli_main_forwards_renderer_name_to_rl_config(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    captured_configs: list[Config] = []
+
+    async def fake_main(config: Config) -> None:
+        captured_configs.append(config)
+
+    monkeypatch.setattr(harbor_train, "main", fake_main)
+    monkeypatch.setattr(
+        "tinker_cookbook.capture.store.capture_to_store", lambda *a, **kw: nullcontext()
+    )
+    task = HarborTask(task_name="task-0", instruction="Solve it", task_dir=tmp_path)
+
+    # Explicit renderer_name override.
+    await cli_main(
+        CLIConfig(
+            model_name="Qwen/Qwen3.5-4B",
+            renderer_name="qwen3_5_disable_thinking",
+            harbor_server_url="http://127.0.0.1:8390",
+            log_path=str(tmp_path / "explicit"),
+            behavior_if_log_dir_exists="delete",
+        ),
+        tasks=[task],
+    )
+    # Default renderer_name resolved from model_info.
+    await cli_main(
+        CLIConfig(
+            model_name="Qwen/Qwen3.5-4B",
+            renderer_name=None,
+            harbor_server_url="http://127.0.0.1:8390",
+            log_path=str(tmp_path / "default"),
+            behavior_if_log_dir_exists="delete",
+        ),
+        tasks=[task],
+    )
+
+    explicit_cfg, default_cfg = captured_configs
+    assert explicit_cfg.renderer_name == "qwen3_5_disable_thinking"
+    assert default_cfg.renderer_name == "qwen3_5"

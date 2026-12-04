@@ -145,6 +145,7 @@ async def cli_main(
         learning_rate=cli_config.learning_rate,
         dataset_builder=dataset_builder,
         model_name=cli_config.model_name,
+        renderer_name=renderer_name,
         recipe_name="recipe_harbor_rl",
         rollout_error_tolerance=relay,
         lora_rank=cli_config.lora_rank,
